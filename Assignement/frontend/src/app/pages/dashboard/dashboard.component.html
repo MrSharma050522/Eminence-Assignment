@@ -1,0 +1,156 @@
+<div class="dashboard">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Task Management</h1>
+        @if (user) {
+          <p class="user-meta">
+            {{ user.username }}
+            <span class="badge badge-role">{{ roleLabel(user.role) }}</span>
+          </p>
+        }
+      </div>
+      <div class="topbar-actions">
+        <label class="live-toggle">
+          <input type="checkbox" [checked]="liveUpdates" (change)="liveUpdates = $any($event.target).checked" />
+          Live updates
+        </label>
+        <button class="btn btn-secondary" type="button" (click)="logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    @if (error) {
+      <div class="alert error">{{ error }}</div>
+    }
+
+    @if (loading) {
+      <div class="card">Loading dashboard...</div>
+    } @else {
+      @if (user?.role === 'manager' && teamLeadsOverview.length) {
+        <section class="card section">
+          <h2>Team Leads Overview</h2>
+          <p class="section-desc">Managers can view team leads and their team tasks.</p>
+
+          <div class="overview-grid">
+            @for (overview of teamLeadsOverview; track overview.teamLead._id) {
+              <article class="overview-card">
+                <h3>{{ overview.teamLead.username }}</h3>
+                <p class="muted">{{ overview.teamLead.email }}</p>
+                <p><strong>Team members:</strong> {{ overview.members.length }}</p>
+                <ul class="mini-list">
+                  @for (task of overview.tasks; track task._id) {
+                    <li>
+                      <span>{{ task.title }}</span>
+                      <span class="badge" [class.badge-pending]="task.status === 'pending'" [class.badge-completed]="task.status === 'completed'">
+                        {{ task.status }}
+                      </span>
+                    </li>
+                  } @empty {
+                    <li class="muted">No tasks yet</li>
+                  }
+                </ul>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="card section">
+        <div class="section-header">
+          <div>
+            <h2>My Tasks</h2>
+            <p class="section-desc">Create, edit, complete, and filter your tasks.</p>
+          </div>
+          <button class="btn btn-primary" type="button" (click)="openCreateForm()">+ New Task</button>
+        </div>
+
+        <div class="filters">
+          <label for="statusFilter">Filter by status</label>
+          <select id="statusFilter" [value]="statusFilter" (change)="onFilterChange($any($event.target).value)">
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+
+        @if (showForm) {
+          <form class="task-form" [formGroup]="taskForm" (ngSubmit)="saveTask()">
+            <h3>{{ editingTaskId ? 'Edit Task' : 'Create Task' }}</h3>
+
+            <div class="form-group">
+              <label for="title">Title</label>
+              <input id="title" formControlName="title" placeholder="Task title" />
+              @if (taskForm.controls.title.touched && taskForm.controls.title.invalid) {
+                <span class="error">Title is required</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="description">Description</label>
+              <textarea id="description" rows="3" formControlName="description" placeholder="Task details"></textarea>
+            </div>
+
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label for="status">Status</label>
+                <select id="status" formControlName="status">
+                  <option value="pending">Pending</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+
+              @if (canReassign()) {
+                <div class="form-group">
+                  <label for="assignedTo">Assign to</label>
+                  <select id="assignedTo" formControlName="assignedTo">
+                    @for (u of assignableUsers; track u._id) {
+                      <option [value]="u._id">{{ displayUser(u) }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit" [disabled]="saving">
+                {{ saving ? 'Saving...' : (editingTaskId ? 'Update Task' : 'Create Task') }}
+              </button>
+              <button class="btn btn-secondary" type="button" (click)="cancelForm()">Cancel</button>
+            </div>
+          </form>
+        }
+
+        <div class="task-list">
+          @for (task of tasks; track task._id) {
+            <article class="task-item">
+              <div class="task-main">
+                <div class="task-title-row">
+                  <h3>{{ task.title }}</h3>
+                  <span class="badge" [class.badge-pending]="task.status === 'pending'" [class.badge-completed]="task.status === 'completed'">
+                    {{ task.status }}
+                  </span>
+                </div>
+                <p class="task-desc">{{ task.description || 'No description' }}</p>
+                <p class="task-meta">
+                  Assigned to: <strong>{{ displayUser(task.assignedTo) }}</strong>
+                  · Created by: <strong>{{ displayUser(task.createdBy) }}</strong>
+                </p>
+              </div>
+              <div class="task-actions">
+                <button class="btn btn-secondary" type="button" (click)="toggleComplete(task)">
+                  {{ task.status === 'completed' ? 'Mark Pending' : 'Mark Complete' }}
+                </button>
+                <button class="btn btn-secondary" type="button" (click)="openEditForm(task)">Edit</button>
+                <button class="btn btn-danger" type="button" (click)="deleteTask(task)">Delete</button>
+              </div>
+            </article>
+          } @empty {
+            <p class="muted empty-state">No tasks found for the selected filter.</p>
+          }
+        </div>
+      </section>
+    }
+  </main>
+</div>
